@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#080d36">
+<title>LOVES ME — Pixel Daisy</title>
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;
+ overflow:hidden;background:#080d36
+}
+body{touch-action:manipulation}
+canvas{
+ display:block;width:100vw;height:100dvh;
+ image-rendering:pixelated;
+ image-rendering:crisp-edges
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<script>
+(() => {
+"use strict";
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const CW=360, CH=640;
+
+canvas.width=CW;
+canvas.height=CH;
+ctx.imageSmoothingEnabled=false;
+
+const TAU=Math.PI*2;
+const N=10;
+
+let stars=[], removed=0, falling=[], hearts=[];
+let started=performance.now();
+let nextDrop=started+900;
+let finished=false, finishTime=0;
+let lastFrame=started;
+
+function rand(a,b){
+ return a+Math.random()*(b-a);
+}
+
+function reset(){
+ removed=0;
+ falling=[];
+ hearts=[];
+ finished=false;
+ started=performance.now();
+ nextDrop=started+1000;
+ finishTime=0;
+}
+
+canvas.addEventListener("pointerdown",reset);
+
+window.addEventListener("keydown",e=>{
+ if(e.key===" "||e.key==="Enter")reset();
+});
+
+function makeStars(){
+ stars=Array.from({length:105},()=>({
+  x:Math.floor(rand(2,CW-2)),
+  y:Math.floor(rand(3,470)),
+  size:Math.random()<.78?1:2,
+  phase:rand(0,TAU),
+  speed:rand(.6,2)
+ }));
+}
+makeStars();
+
+function rect(x,y,w,h,c){
+ ctx.fillStyle=c;
+ ctx.fillRect(Math.round(x),Math.round(y),
+              Math.round(w),Math.round(h));
+}
+
+function circle(x,y,r,c){
+ ctx.fillStyle=c;
+ ctx.beginPath();
+ ctx.arc(Math.round(x),Math.round(y),r,0,TAU);
+ ctx.fill();
+}
+
+function background(t){
+ const g=ctx.createLinearGradient(0,0,0,CH);
+ g.addColorStop(0,"#080c30");
+ g.addColorStop(.45,"#17275d");
+ g.addColorStop(.73,"#304d91");
+ g.addColorStop(1,"#122a4e");
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,CW,CH);
+
+ // Звёзды
+ for(const s of stars){
+  const a=.45+.55*(
+   .5+.5*Math.sin(t*.001*s.speed+s.phase)
+  );
+  ctx.globalAlpha=a;
+  rect(s.x,s.y,s.size,s.size===2?
+       "#dce8ff":"#b9c9f4");
+
+  if(s.size===2&&a>.8){
+   rect(s.x-1,s.y,4,1,"#aebfe8");
+   rect(s.x,s.y-1,1,4,"#aebfe8");
+  }
+ }
+ ctx.globalAlpha=1;
+
+ // Светящаяся луна
+ for(let r=38;r>25;r-=4){
+  ctx.globalAlpha=.035;
+  circle(286,91,r,"#fff0a5");
+ }
+ ctx.globalAlpha=1;
+ circle(286,91,25,"#fff3b5");
+ rect(270,69,32,3,"#fff8d8");
+ rect(265,78,3,22,"#fff8d8");
+ rect(279,66,14,2,"#fffbe6");
+
+ // Дальние горы
+ ctx.fillStyle="#101b4c";
+ ctx.beginPath();
+ ctx.moveTo(0,500);
+ ctx.lineTo(0,439);
+ ctx.lineTo(32,439);
+ ctx.lineTo(32,421);
+ ctx.lineTo(48,421);
+ ctx.lineTo(48,402);
+ ctx.lineTo(65,402);
+ ctx.lineTo(65,385);
+ ctx.lineTo(79,385);
+ ctx.lineTo(79,400);
+ ctx.lineTo(94,400);
+ ctx.lineTo(94,421);
+ ctx.lineTo(110,421);
+ ctx.lineTo(110,446);
+ ctx.lineTo(133,446);
+ ctx.lineTo(133,470);
+ ctx.lineTo(163,470);
+ ctx.lineTo(163,500);
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.fillStyle="#111b4b";
+ ctx.beginPath();
+ ctx.moveTo(142,500);
+ ctx.lineTo(142,464);
+ ctx.lineTo(166,464);
+ ctx.lineTo(166,441);
+ ctx.lineTo(190,441);
+ ctx.lineTo(190,415);
+ ctx.lineTo(211,415);
+ ctx.lineTo(211,392);
+ ctx.lineTo(227,392);
+ ctx.lineTo(227,409);
+ ctx.lineTo(244,409);
+ ctx.lineTo(244,433);
+ ctx.lineTo(266,433);
+ ctx.lineTo(266,452);
+ ctx.lineTo(292,452);
+ ctx.lineTo(292,470);
+ ctx.lineTo(330,470);
+ ctx.lineTo(330,489);
+ ctx.lineTo(360,489);
+ ctx.lineTo(360,520);
+ ctx.closePath();
+ ctx.fill();
+
+ rect(0,493,360,147,"#10234d");
+
+ // Земля и пиксельная трава
+ rect(0,555,360,85,"#075038");
+ rect(0,555,360,5,"#087047");
+
+ for(let row=0;row<4;row++){
+  for(let x=-10;x<370;x+=13){
+   const xx=x+(row%2)*6;
+   rect(xx,564+row*18,5,7,"#0d6948");
+   rect(xx+4,570+row*18,5,7,"#116c49");
+   rect(xx+7,577+row*18,4,5,"#0a5b40");
+  }
+ }
+
+ for(let x=3;x<360;x+=29){
+  rect(x,558,2,7,"#21805a");
+  rect(x+5,565,2,5,"#1b7652");
+ }
+}
+
+function drawPetal(x,y,angle,scale=1,color="#fffdf7"){
+ ctx.save();
+ ctx.translate(Math.round(x),Math.round(y));
+ ctx.rotate(angle);
+ ctx.scale(scale,scale);
+
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ ctx.moveTo(0,13);
+ ctx.lineTo(-5,8);
+ ctx.lineTo(-7,1);
+ ctx.lineTo(-6,-9);
+ ctx.lineTo(-2,-18);
+ ctx.lineTo(2,-23);
+ ctx.lineTo(6,-18);
+ ctx.lineTo(7,-7);
+ ctx.lineTo(6,4);
+ ctx.lineTo(3,10);
+ ctx.closePath();
+ ctx.fill();
+
+ rect(-2,-14,2,12,"#fff");
+ ctx.restore();
+}
+
+function flower(t){
+ const cx=180,cy=321;
+ const sway=Math.round(Math.sin(t*.0012)*1.5);
+
+ // Стебель
+ ctx.strokeStyle="#167443";
+ ctx.lineWidth=7;
+ ctx.lineCap="square";
+ ctx.beginPath();
+ ctx.moveTo(180,566);
+ ctx.lineTo(180+sway,cy+4);
+ ctx.stroke();
+
+ rect(178+sway,365,2,176,"#269653");
+
+ // Левый лист
+ ctx.fillStyle="#168343";
+ ctx.beginPath();
+ ctx.moveTo(177,450);
+ ctx.lineTo(160,441);
+ ctx.lineTo(150,442);
+ ctx.lineTo(142,450);
+ ctx.lineTo(132,461);
+ ctx.lineTo(137,470);
+ ctx.lineTo(151,468);
+ ctx.lineTo(166,461);
+ ctx.lineTo(178,455);
+ ctx.fill();
+
+ // Правый лист
+ ctx.fillStyle="#218d49";
+ ctx.beginPath();
+ ctx.moveTo(182,414);
+ ctx.lineTo(197,407);
+ ctx.lineTo(211,410);
+ ctx.lineTo(220,418);
+ ctx.lineTo(211,426);
+ ctx.lineTo(198,424);
+ ctx.lineTo(183,419);
+ ctx.fill();
+
+ ctx.fillStyle="#0f6738";
+ ctx.fillRect(143,451,21,2);
+ ctx.fillRect(195,416,17,2);
+
+ // Лепестки
+ for(let i=0;i<N;i++){
+  if(i<removed)continue;
+
+  const a=i*TAU/N-Math.PI/2;
+  const r=22;
+  const px=cx+Math.cos(a)*r+sway;
+  const py=cy+Math.sin(a)*r;
+
+  drawPetal(px,py,a+Math.PI/2,.83);
+ }
+
+ // Середина ромашки
+ circle(cx,cy,18,"#b97918");
+ circle(cx,cy,15,"#f8b92e");
+ circle(cx-3,cy-4,10,"#ffc940");
+
+ for(let i=0;i<34;i++){
+  const a=i*TAU/34;
+  const r=i%2?10:12;
+  rect(
+   cx+Math.cos(a)*r,
+   cy+Math.sin(a)*r,
+   2,2,
+   i%2?"#c47b17":"#d88b18"
+  );
+ }
+}
+
+function text(){
+ const label=finished?
+  "LOVES ME":
+  (removed%2===0?"LOVES ME":"LOVES ME NOT");
+
+ ctx.textAlign="center";
+ ctx.textBaseline="middle";
+ ctx.font="bold 23px monospace";
+
+ // Неоновое свечение
+ ctx.fillStyle="rgba(255,97,197,.25)";
+ ctx.fillText(label,181,151);
+ ctx.fillText(label,179,149);
+
+ ctx.fillStyle=removed%2===0?
+  "#ffa9e7":"#9dbdff";
+ ctx.fillText(label,180,150);
+
+ ctx.fillStyle="rgba(255,255,255,.55)";
+ ctx.fillRect(
+  180-ctx.measureText(label).width/2,
+  140,
+  ctx.measureText(label).width,
+  1
+ );
+}
+
+function heart(x,y,size,alpha){
+ ctx.save();
+ ctx.globalAlpha=Math.max(0,alpha);
+ ctx.translate(Math.round(x),Math.round(y));
+ ctx.scale(size/10,size/10);
+ ctx.fillStyle="#fa4d8c";
+
+ ctx.beginPath();
+ ctx.moveTo(0,8);
+ ctx.lineTo(-3,5);
+ ctx.lineTo(-7,1);
+ ctx.lineTo(-7,-3);
+ ctx.lineTo(-4,-6);
+ ctx.lineTo(-1,-6);
+ ctx.lineTo(0,-3);
+ ctx.lineTo(2,-6);
+ ctx.lineTo(5,-6);
+ ctx.lineTo(7,-3);
+ ctx.lineTo(7,1);
+ ctx.lineTo(3,5);
+ ctx.closePath();
+ ctx.fill();
+
+ rect(-3,-4,2,2,"#ff9fc4");
+ ctx.restore();
+}
+
+function animate(t){
+ const dt=Math.min((t-lastFrame)/1000,.04);
+ lastFrame=t;
+
+ background(t);
+
+ // Отрыв лепестков по очереди
+ if(!finished&&t>=nextDrop&&t-started>700){
+  const i=removed;
+  const a=i*TAU/N-Math.PI/2;
+
+  falling.push({
+   x:180+Math.cos(a)*22,
+   y:321+Math.sin(a)*22,
+   vx:rand(-27,27),
+   vy:rand(12,27),
+   angle:a+Math.PI/2,
+   spin:rand(-2.2,2.2),
+   phase:rand(0,TAU),
+   scale:rand(.75,.95)
+  });
+
+  removed++;
+  nextDrop=t+760;
+
+  if(removed>=N){
+   finished=true;
+   finishTime=t;
+  }
+ }
+
+ // Падающие лепестки
+ for(const p of falling){
+  p.x+=p.vx*dt+Math.sin(t*.004+p.phase)*.4;
+  p.y+=p.vy*dt;
+  p.vy+=13*dt;
+  p.angle+=p.spin*dt;
+
+  drawPetal(p.x,p.y,p.angle,p.scale);
+ }
+
+ falling=falling.filter(p=>p.y<CH+35);
+
+ flower(t);
+ text();
+
+ // Сердечки в финале
+ if(finished){
+  if(t-finishTime>250&&Math.random()<.13){
+   hearts.push({
+    x:rand(157,203),
+    y:rand(303,326),
+    size:rand(4,8),
+    vy:rand(12,27),
+    life:1
+   });
+  }
+
+  for(const h of hearts){
+   h.y-=h.vy*dt;
+   h.life-=dt*.34;
+   heart(h.x,h.y,h.size,h.life);
+  }
+
+  hearts=hearts.filter(h=>h.life>0);
+ }
+
+ requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html> 
